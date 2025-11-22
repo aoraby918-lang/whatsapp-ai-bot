@@ -1,0 +1,46 @@
+from flask import Flask, request
+import requests, os
+
+app = Flask(__name__)
+
+HF_API_KEY = os.getenv("HF_API_KEY")
+CALLMEBOT_KEY = os.getenv("CALLMEBOT_KEY")
+
+MODEL_URL = "https://api-inference.huggingface.co/models/google/gemma-2b"
+
+def ai_reply(message):
+    headers = {
+        "Authorization": f"Bearer {HF_API_KEY}"
+    }
+    data = {
+        "inputs": message
+    }
+
+    response = requests.post(MODEL_URL, headers=headers, json=data)
+
+    try:
+        return response.json()[0]["generated_text"]
+    except:
+        return "AI server is busy now, try again."
+
+@app.route("/webhook", methods=["POST"])
+def webhook():
+    data = request.json
+    sender = data.get("sender")
+    message = data.get("message")
+
+    ai_response = ai_reply(message)
+    send_whatsapp(sender, ai_response)
+
+    return {"status": "ok"}
+
+def send_whatsapp(to, text):
+    url = f"https://api.callmebot.com/whatsapp.php?phone={to}&text={text}&apikey={CALLMEBOT_KEY}"
+    requests.get(url)
+
+@app.route("/", methods=["GET"])
+def home():
+    return "WhatsApp AI Bot Running!"
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)
